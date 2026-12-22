@@ -2,10 +2,18 @@ import Link from "next/link";
 import { getRoutines } from "@/lib/data/queries";
 import { NewRoutineButton } from "@/components/NewRoutineButton";
 import { DuplicateRoutineButton } from "@/components/DuplicateRoutineButton";
+import { RoutineSavedNotice } from "@/components/RoutineSavedNotice";
 import { DeleteRoutineButton } from "@/components/DeleteRoutineButton";
 
-export default async function RoutinesPage() {
-  const routines = await getRoutines();
+export default async function RoutinesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string | string[] }>;
+}) {
+  const [routines, { saved }] = await Promise.all([getRoutines(), searchParams]);
+  // Named from the list rather than from the address, so a link cannot put its
+  // own words on the page.
+  const justSaved = routines.find((r) => r.id === saved);
 
   return (
     <main className="px-5 pt-12 pb-24">
@@ -15,6 +23,8 @@ export default async function RoutinesPage() {
       >
         Routines
       </h1>
+
+      {justSaved ? <RoutineSavedNotice name={justSaved.name} /> : null}
 
       {routines.length === 0 ? (
         <p style={{ color: "var(--text-dim)" }} className="mb-6">

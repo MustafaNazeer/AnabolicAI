@@ -70,7 +70,7 @@ function snapshot(): Snapshot {
 }
 
 // One runner call: consult the weather, then apply to the server model, then
-// map the server's answer the way buildRunners in ActiveWorkout.tsx does.
+// map the server's answer the way buildRunners in runners.ts does.
 function step(
   ctx: { weather: Outcome[]; cursor: { i: number } },
   apply: () => ServerResult,

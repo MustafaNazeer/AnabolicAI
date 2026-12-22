@@ -8,18 +8,16 @@ import { evaluateGoalOnLog } from "@/lib/notifications/goal";
 import { Client } from "@upstash/qstash";
 import { toNotBeforeSeconds } from "@/lib/notifications/restPush";
 import { requireUser, getVerifiedUser } from "@/lib/auth/user";
+import { APP_TIMEZONE } from "@/lib/notifications/schedule";
+import { getActiveSession } from "@/lib/workout/queries";
+import { finishTime } from "@/lib/workout/stale";
+import { resolveLoggedAt } from "@/lib/workout/loggedAt";
 
 export async function startSession(routineId: string) {
   const supabase = await createClient();
   const user = await requireUser();
 
-  const { data: active } = await supabase
-    .from("workout_sessions")
-    .select("id")
-    .is("completed_at", null)
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const active = await getActiveSession();
   if (active) redirect(`/log/${active.id}`);
 
   const { data, error } = await supabase
@@ -31,6 +29,9 @@ export async function startSession(routineId: string) {
   redirect(`/log/${data.id}`);
 }
 
+// Older than this on arrival means the set waited on the device.
+const LATE_SYNC_MS = 60_000;
+
 export async function logSet(
   sessionId: string,
   id: string,
@@ -40,6 +41,8 @@ export async function logSet(
   weight: number,
   rirLow: number | null,
   rirHigh: number | null,
+  // When the device logged it. Absent on a set queued by an older build.
+  claimedAt?: string,
 ) {
   // retryable:false marks input that can never succeed, so the sync engine
   // drops it instead of retrying forever. Server errors below are retryable so
@@ -61,6 +64,19 @@ export async function logSet(
     return { error: "RIR needs both ends or neither.", retryable: false };
 
   const supabase = await createClient();
+  const now = new Date();
+  let loggedAt: string | null = null;
+  // A set logged just now takes the database's own time, which costs no extra
+  // read on the path every online set goes through.
+  if (claimedAt && now.getTime() - Date.parse(claimedAt) > LATE_SYNC_MS) {
+    const { data: session, error: readError } = await supabase
+      .from("workout_sessions")
+      .select("started_at")
+      .eq("id", sessionId)
+      .maybeSingle();
+    if (readError) return { error: readError.message, retryable: true };
+    if (session) loggedAt = resolveLoggedAt(claimedAt, session.started_at, now);
+  }
   // Upsert on the client-generated id so replaying a queued offline op can
   // never double-insert. ignoreDuplicates returns no row for a replay, so the
   // PR celebration below only fires on a genuinely new set.
@@ -76,6 +92,7 @@ export async function logSet(
         weight,
         rir_low: rirLow,
         rir_high: rirHigh,
+        ...(loggedAt ? { logged_at: loggedAt } : {}),
       },
       { onConflict: "id", ignoreDuplicates: true },
     )
@@ -239,10 +256,30 @@ export async function discardSession(sessionId: string) {
 
 export async function finishSession(sessionId: string) {
   const supabase = await createClient();
+  const { data: session, error: readError } = await supabase
+    .from("workout_sessions")
+    .select("started_at, workout_sets(logged_at)")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (readError) return { error: readError.message };
+  // Discarded since. Nothing to finish, and an error would retry forever.
+  if (!session) return { ok: true };
+
+  const times = (session.workout_sets ?? []) as { logged_at: string }[];
+  // Only an open workout is finished, so a tap that syncs late cannot move one
+  // that was already filed under its own day.
   const { error } = await supabase
     .from("workout_sessions")
-    .update({ completed_at: new Date().toISOString() })
-    .eq("id", sessionId);
+    .update({
+      completed_at: finishTime(
+        session.started_at,
+        times.map((t) => t.logged_at),
+        new Date(),
+        APP_TIMEZONE,
+      ),
+    })
+    .eq("id", sessionId)
+    .is("completed_at", null);
   if (error) return { error: error.message };
   revalidatePath("/");
   return { ok: true };

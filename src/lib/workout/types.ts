@@ -20,6 +20,7 @@ export type SessionDetail = {
   id: string;
   routineName: string;
   startedAt: string;
+  finished: boolean;
   exercises: SessionExercise[];
   swaps: Swap[];
   setTimes: string[];

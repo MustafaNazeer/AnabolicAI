@@ -81,7 +81,10 @@ export async function logSetLocal(
     rirHigh: number | null;
   },
   idGen: () => string,
+  now: () => Date = () => new Date(),
 ): Promise<LocalSet> {
+  // Read before any await, so it is the moment of the tap.
+  const loggedAt = now().toISOString();
   const setNumber = nextSetNumber(await store.listSets(sessionId), exerciseId);
   const set: LocalSet = {
     id: idGen(),
@@ -106,6 +109,7 @@ export async function logSetLocal(
       weight: input.weight,
       rirLow: input.rirLow,
       rirHigh: input.rirHigh,
+      loggedAt,
     },
   });
   return set;

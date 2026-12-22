@@ -42,7 +42,6 @@ export function RoutineEditor({
   // new one because adding the first exercise is the only thing to do there.
   const [adding, setAdding] = useState(routine.items.length === 0);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const takenIds = new Set(items.map((i) => i.exercise.id));
@@ -56,25 +55,21 @@ export function RoutineEditor({
   ];
 
   function add(exercise: Exercise) {
-    setSaved(false);
     runViewTransition(() => {
       setItems((cur) => [...cur, { exercise, defaultSets: 3 }]);
     });
   }
   function remove(index: number) {
-    setSaved(false);
     runViewTransition(() => {
       setItems((cur) => cur.filter((_, i) => i !== index));
     });
   }
   function move(index: number, dir: "up" | "down") {
-    setSaved(false);
     runViewTransition(() => {
       setItems((cur) => moveItem(cur, index, dir));
     });
   }
   function setSets(index: number, sets: number) {
-    setSaved(false);
     setItems((cur) =>
       cur.map((it, i) =>
         i === index ? { ...it, defaultSets: Math.max(1, sets) } : it,
@@ -96,8 +91,10 @@ export function RoutineEditor({
       if (result?.error) {
         setError(result.error);
       } else {
-        setSaved(true);
-        router.refresh();
+        // Replace rather than push, so going back from the list does not land
+        // in the editor that was just left. Inside a transition of its own, so
+        // the button stays busy until the list is on screen.
+        startTransition(() => router.replace(`/routines?saved=${routine.id}`));
       }
     });
   }
@@ -106,10 +103,7 @@ export function RoutineEditor({
     <main className="px-5 pt-12 pb-28">
       <input
         value={name}
-        onChange={(e) => {
-          setName(e.target.value);
-          setSaved(false);
-        }}
+        onChange={(e) => setName(e.target.value)}
         aria-label="Routine name"
         className="w-full text-[26px] font-semibold bg-transparent mb-6"
         style={{ fontFamily: "var(--font-spectral)", color: "var(--text)" }}
@@ -255,7 +249,7 @@ export function RoutineEditor({
           minHeight: 48,
         }}
       >
-        {pending ? "Saving" : saved ? "Saved" : "Save"}
+        {pending ? "Saving" : "Save"}
       </button>
     </main>
   );

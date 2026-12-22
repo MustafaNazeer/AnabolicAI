@@ -7,7 +7,7 @@ test("saving a routine returns to the list and says so once", async ({ page }) =
   const name = (await link.textContent())!.trim();
   const href = await link.getAttribute("href");
   await link.click();
-  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await expect(page).toHaveURL(href!);
 
   await page.getByLabel("Routine name").fill(`${name} edited`);
   await page.getByRole("button", { name: "Save", exact: true }).click();

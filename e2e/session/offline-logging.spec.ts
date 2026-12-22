@@ -84,7 +84,7 @@ test("keeps sets logged offline and syncs them on reconnect", async ({ page, con
   // whatever runs next, including the other browser project.
   await page.goto(sessionUrl);
   await page.getByRole("button", { name: "Finish workout" }).click();
-  await expect(page.getByRole("heading", { name: "Recent workouts" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Your week so far" })).toBeVisible({
     timeout: 30_000,
   });
 });

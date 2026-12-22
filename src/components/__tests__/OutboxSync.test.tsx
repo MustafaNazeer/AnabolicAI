@@ -4,9 +4,11 @@ import { createMemoryStore } from "@/lib/offline/memoryStore";
 import { logSetLocal } from "@/lib/offline/mutations";
 import type { OfflineStore } from "@/lib/offline/store";
 
-const { refresh, logSet, holder } = vi.hoisted(() => ({
+const { refresh, logSet, finishSession, ownSessions, holder } = vi.hoisted(() => ({
   refresh: vi.fn(),
   logSet: vi.fn(),
+  finishSession: vi.fn(),
+  ownSessions: vi.fn(),
   holder: { store: null as unknown },
 }));
 const router = { refresh };
@@ -14,9 +16,10 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/offline/idb", () => ({ createIdbStore: () => holder.store }));
 vi.mock("@/lib/workout/actions", () => ({
   logSet,
+  ownSessions,
   deleteSet: vi.fn(),
   updateSet: vi.fn(),
-  finishSession: vi.fn(),
+  finishSession,
   swapExercise: vi.fn(),
   undoSwap: vi.fn(),
 }));
@@ -26,6 +29,7 @@ import { OutboxSync } from "@/components/OutboxSync";
 let store: OfflineStore;
 beforeEach(async () => {
   vi.clearAllMocks();
+  ownSessions.mockResolvedValue(["s1"]);
   store = createMemoryStore();
   holder.store = store;
 });
@@ -59,6 +63,18 @@ describe("OutboxSync", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(refresh).not.toHaveBeenCalled();
     expect(await store.listOutbox()).toHaveLength(1);
+  });
+
+  // Two accounts on one phone. Sent as the wrong one, a finish matches no row,
+  // reads as success, and is gone.
+  it("leaves another account's work on the device", async () => {
+    await store.enqueue({ type: "finishSession", sessionId: "theirs", payload: {} });
+    await queue();
+    logSet.mockResolvedValue({ ok: true });
+    render(<OutboxSync />);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(finishSession).not.toHaveBeenCalled();
+    expect((await store.listOutbox()).map((op) => op.sessionId)).toEqual(["theirs"]);
   });
 
   it("does nothing on an ordinary load", async () => {

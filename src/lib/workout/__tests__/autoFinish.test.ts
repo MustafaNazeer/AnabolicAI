@@ -76,6 +76,21 @@ describe("finishAbandonedSessions", () => {
     expect(rows[0].completed_at).toBe("2026-12-22T00:41:00Z");
   });
 
+  // Postgres accepts "infinity" as a timestamp and JavaScript cannot parse it.
+  it("is not stopped by an unreadable time in somebody else's workout", async () => {
+    const rows = [
+      row({ workout_sets: [{ logged_at: "infinity" }] }),
+      row({ id: "s2", workout_sets: [{ logged_at: "infinity" }, { logged_at: "2026-12-22T00:40:00Z" }] }),
+      row({ id: "s3", user_id: "u2" }),
+    ];
+    await finishAbandonedSessions(fakeDb(rows), NOW);
+    expect(rows.map((r) => r.completed_at)).toEqual([
+      null,
+      "2026-12-22T00:40:00.000Z",
+      "2026-12-22T00:40:00.000Z",
+    ]);
+  });
+
   it("can be limited to one account", async () => {
     const rows = [row(), row({ id: "s2", user_id: "u2" })];
     await finishAbandonedSessions(fakeDb(rows), NOW, "u2");

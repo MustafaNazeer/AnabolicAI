@@ -51,12 +51,14 @@ export function finishTime(
   now: Date,
   timeZone: string,
 ): string {
+  // The database accepts "infinity" as a time and JavaScript cannot read it.
+  const times = setTimes.map((t) => Date.parse(t)).filter(Number.isFinite);
   const last = lastActivityAt(startedAt, setTimes);
-  const abandoned = setTimes.length > 0 && isStale(last, now);
+  const abandoned = times.length > 0 && isStale(last, now);
   const end = abandoned ? Date.parse(last) : now.getTime();
   const first =
-    setTimes.length > 0
-      ? Math.max(Date.parse(startedAt), Math.min(...setTimes.map((t) => Date.parse(t))))
+    times.length > 0
+      ? Math.max(Date.parse(startedAt), Math.min(...times))
       : Date.parse(startedAt);
   return new Date(Math.min(end, endOfDay(first, timeZone))).toISOString();
 }

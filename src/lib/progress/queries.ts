@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { estimatedOneRepMax, setVolume } from "@/lib/progress/strength";
 import { currentStreakWeeks, isInCurrentWeek } from "@/lib/progress/week";
 import { detectPrs, type PrInput } from "@/lib/progress/prs";
-import { APP_TIMEZONE } from "@/lib/notifications/schedule";
+import { APP_TIMEZONE, zonedNow } from "@/lib/notifications/schedule";
 import { buildMatrix, type MatrixDay } from "@/lib/progress/matrix";
 import { exerciseVolume, topSetReps } from "@/lib/progress/exerciseMetrics";
 import { buildRoutineVolume } from "@/lib/progress/routineVolume";
@@ -47,8 +47,13 @@ export async function getDashboardData(
 ): Promise<DashboardData> {
   const sessions = await getCompletedSessions();
 
+  // Both sides in the app's own zone. The server runs on UTC, where Sunday
+  // evening in Chicago is already Monday and so already next week.
+  const today = zonedNow(now, APP_TIMEZONE);
   const thisWeek = sessions.filter(
-    (s) => s.completed_at && isInCurrentWeek(new Date(s.completed_at), now),
+    (s) =>
+      s.completed_at &&
+      isInCurrentWeek(zonedNow(new Date(s.completed_at), APP_TIMEZONE), today),
   );
   let weeklySets = 0;
   let weeklyVolume = 0;
@@ -66,8 +71,8 @@ export async function getDashboardData(
   const streakWeeks = currentStreakWeeks(
     sessions
       .filter((s) => s.completed_at)
-      .map((s) => new Date(s.completed_at as string)),
-    now,
+      .map((s) => zonedNow(new Date(s.completed_at as string), APP_TIMEZONE)),
+    today,
   );
 
   const recent: RecentWorkout[] = sessions.slice(0, 5).map((s) => {

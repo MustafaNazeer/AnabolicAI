@@ -22,17 +22,34 @@ function dayNumber(key: string): string {
 // SHARPNESS IS THE INNER RADIUS OVER THE OUTER ONE, and nothing else. Lucide's
 // Star sits near 0.5, which is a fine shape at 40px and reads stubby at this
 // one, so this uses 0.36: the same five points, drawn narrower, so each comes
-// to an actual spike rather than a wedge. Filled and unstroked, since a stroke
-// would round the tips back off and undo the whole point.
+// to an actual spike rather than a wedge.
+//
+// NOT THE ACCENT COLOUR. A trained day fills its cell with the accent, so an
+// accent star vanished on today as soon as the workout was logged. The
+// foreground colour alone is not enough either, since in dark mode it is a pale
+// star on a bright cell, so a near black edge separates the two. The edge is
+// painted behind the fill, which keeps the points as sharp as they were drawn,
+// and `overflow` is visible because the points already reach the box.
 //
 // Generated from the ratio rather than hand placed, on the same reasoning as
 // the cross below it.
 function PointedStar() {
   return (
-    <svg data-star width={24} height={24} viewBox="0 0 24 24" aria-hidden>
+    <svg
+      data-star
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      aria-hidden
+      style={{ color: "var(--text)", overflow: "visible" }}
+    >
       <polygon
         points="12.00,1.00 14.33,8.80 22.46,8.60 15.77,13.22 18.47,20.90 12.00,15.96 5.53,20.90 8.23,13.22 1.54,8.60 9.67,8.80"
         fill="currentColor"
+        stroke="var(--on-accent)"
+        strokeWidth={3}
+        strokeLinejoin="round"
+        paintOrder="stroke"
       />
     </svg>
   );
@@ -158,7 +175,7 @@ export function Heatmap({
                 outline, because an 11px outline star is mostly background.
               */}
               {isToday ? (
-                <span aria-hidden style={{ color: "var(--accent)", lineHeight: 0 }}>
+                <span aria-hidden style={{ lineHeight: 0 }}>
                   <PointedStar />
                 </span>
               ) : null}

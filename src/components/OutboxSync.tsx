@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createIdbStore } from "@/lib/offline/idb";
 import { buildRunners } from "@/lib/offline/runners";
-import { drainOutbox } from "@/lib/offline/sync";
+import { createOwnDrain } from "@/lib/offline/ownWork";
+import { ownSessions } from "@/lib/workout/actions";
 
 // Sends whatever the workout screen left on the device. A workout can be
 // finished on the server while this phone still holds sets for it, and the
@@ -12,16 +13,12 @@ import { drainOutbox } from "@/lib/offline/sync";
 export function OutboxSync() {
   const router = useRouter();
   useEffect(() => {
-    const store = createIdbStore();
-    const runners = buildRunners();
+    const drain = createOwnDrain(createIdbStore(), buildRunners(), ownSessions);
     const send = async () => {
       if (!navigator.onLine) return;
       try {
-        const before = (await store.listOutbox()).length;
-        if (before === 0) return;
-        await drainOutbox(store, runners);
         // The numbers on screen were read before these arrived.
-        if ((await store.listOutbox()).length < before) router.refresh();
+        if (await drain()) router.refresh();
       } catch {
         // Storage refused, as in a private window. Nothing is lost by waiting.
       }

@@ -34,7 +34,10 @@ export async function finishAbandonedSessions(
 
   const finished: FinishedSession[] = [];
   for (const s of open) {
-    const times = (s.workout_sets ?? []).map((w) => w.logged_at);
+    const times = (s.workout_sets ?? [])
+      .map((w) => w.logged_at)
+      // One unreadable time must not stop the run for every other account.
+      .filter((t) => Number.isFinite(Date.parse(t)));
     if (times.length === 0) continue;
     if (!isStale(lastActivityAt(s.started_at, times), now)) continue;
 

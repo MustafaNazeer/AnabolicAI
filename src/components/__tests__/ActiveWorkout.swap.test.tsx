@@ -14,6 +14,7 @@ vi.mock("@/lib/workout/actions", () => ({
   finishSession: vi.fn(),
   swapExercise: vi.fn(),
   undoSwap: vi.fn(),
+  ownSessions: vi.fn(async (ids: string[]) => ids),
 }));
 // jsdom has no indexedDB, so the real adapter degrades to a no-op store and the
 // mount effect would wipe the seeded sets back out. The in-memory store is the

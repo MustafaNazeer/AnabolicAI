@@ -14,6 +14,7 @@ import {
 import {
   setRestDuration,
   scheduleRestPush,
+  ownSessions,
 } from "@/lib/workout/actions";
 import { createIdbStore } from "@/lib/offline/idb";
 import {
@@ -25,7 +26,7 @@ import {
   swapLocal,
   undoSwapLocal,
 } from "@/lib/offline/mutations";
-import { drainOutbox } from "@/lib/offline/sync";
+import { createOwnDrain } from "@/lib/offline/ownWork";
 import { buildRunners } from "@/lib/offline/runners";
 import { useOnline } from "@/lib/offline/useOnline";
 import { warmSessionCache } from "@/lib/offline/warmSessionCache";
@@ -60,7 +61,10 @@ export function ActiveWorkout({
   const router = useRouter();
   const online = useOnline();
   const store = useMemo(() => createIdbStore(), []);
-  const runners = useMemo(() => buildRunners(), []);
+  const drain = useMemo(
+    () => createOwnDrain(store, buildRunners(), ownSessions),
+    [store],
+  );
   const [sets, setSets] = useState<LocalSet[]>(serverSets);
   const [swaps, setSwaps] = useState(snapshot.swaps);
   // The routine exercise whose slot the picker is currently choosing for.
@@ -103,9 +107,9 @@ export function ActiveWorkout({
   }, [store, sessionId, commit]);
 
   const sync = useCallback(async () => {
-    await drainOutbox(store, runners);
+    await drain();
     await refresh();
-  }, [store, runners, refresh]);
+  }, [drain, refresh]);
 
   // Seed the local store from the server snapshot on mount, render from it,
   // then flush anything already queued. Being offline here means the worker

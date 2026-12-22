@@ -17,6 +17,7 @@ vi.mock("@/lib/workout/actions", () => ({
   finishSession: vi.fn(),
   swapExercise: vi.fn(),
   undoSwap: vi.fn(),
+  ownSessions: vi.fn(async (ids: string[]) => ids),
 }));
 vi.mock("@/lib/offline/idb", () => ({ createIdbStore: () => createMemoryStore() }));
 

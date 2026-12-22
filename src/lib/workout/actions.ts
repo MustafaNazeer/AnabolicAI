@@ -254,6 +254,19 @@ export async function discardSession(sessionId: string) {
   return { ok: true };
 }
 
+// Which of these workouts belong to the account signed in now. Row level
+// security does the deciding. Throws rather than answering "none" on a failed
+// read, so a bad moment is not mistaken for somebody else's work.
+export async function ownSessions(ids: string[]): Promise<string[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .select("id")
+    .in("id", ids);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((s) => s.id as string);
+}
+
 export async function finishSession(sessionId: string) {
   const supabase = await createClient();
   const { data: session, error: readError } = await supabase

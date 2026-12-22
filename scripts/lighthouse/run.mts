@@ -35,13 +35,12 @@ const OUT_DIR = path.join(
 // unlike the primary nav, which the root layout renders on every page.
 //
 // Matched against a heading element's textContent, deliberately, and not
-// against document.body.innerText. The heading carries a Tailwind `uppercase`
-// class, and innerText returns rendered text, so it reads "RECENT WORKOUTS"
-// and a title case comparison silently never matches. Matching body.textContent
-// instead would dodge that but introduce the opposite fault, since the RSC
-// payload sits in a script tag inside the body and would satisfy the check even
-// if nothing rendered.
-const AUTH_MARKER = "Recent workouts";
+// against document.body.innerText. innerText returns rendered text, so a
+// Tailwind `uppercase` class on the heading would make a title case comparison
+// silently never match. Matching body.textContent instead would dodge that but
+// introduce the opposite fault, since the RSC payload sits in a script tag
+// inside the body and would satisfy the check even if nothing rendered.
+const AUTH_MARKER = "Your week so far";
 
 // Runs in the browser. Kept as a standalone expression so the sign in wait and
 // the mid run re-check cannot drift apart.

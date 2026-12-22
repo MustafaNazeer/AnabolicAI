@@ -158,6 +158,24 @@ describe("Heatmap, telling past from future", () => {
     expect(star?.getAttribute("fill")).toBe("currentColor");
   });
 
+  // A trained day fills its cell with the accent, so an accent star vanished on
+  // exactly the day it marks once that day's workout was logged.
+  it("keeps the star distinct from the cell on a day already trained", () => {
+    const days = august();
+    days[15] = { ...days[15], trained: true }; // the 16th
+    const { container } = render(
+      <Heatmap days={days} metric="gym" today="2026-08-16" />,
+    );
+    const cell = container.querySelector('[data-cell="2026-08-16"]');
+    expect(cell?.getAttribute("data-on")).toBe("1");
+    const star = cell?.querySelector("[data-star]") as SVGElement | null;
+    expect(star?.style.color).toBe("var(--text)");
+    const polygon = star?.querySelector("polygon");
+    expect(polygon?.getAttribute("stroke")).toBe("var(--on-accent)");
+    // Behind the fill, or the edge would eat into the points.
+    expect(polygon?.getAttribute("paint-order")).toBe("stroke");
+  });
+
   // SHARPNESS IS A RATIO, NOT A LOOK. A five pointed star's points are as sharp
   // as its inner radius is small next to its outer one. Lucide's sits near 0.5,
   // which reads stubby at this size, so this asserts the shape is genuinely
@@ -177,9 +195,8 @@ describe("Heatmap, telling past from future", () => {
     expect(inner / outer).toBeLessThan(0.42);
   });
 
-  // The two marks are the same size. Today is not louder than a past day by
-  // being bigger; it is louder by being the accent colour and a different
-  // shape.
+  // Today is not louder than a past day by being bigger; it is louder by being
+  // a solid, edged shape.
   it("draws the star at 24", () => {
     const { container } = render(
       <Heatmap days={august()} metric="gym" today="2026-08-16" />,

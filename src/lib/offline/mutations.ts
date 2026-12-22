@@ -212,3 +212,14 @@ export async function finishLocal(
 ): Promise<void> {
   await store.enqueue({ type: "finishSession", sessionId, payload: {} });
 }
+
+// For a workout just discarded. Its queued work can never be sent, since no
+// account owns the workout any more, so it would otherwise wait forever.
+export async function forgetSession(
+  store: OfflineStore,
+  sessionId: string,
+): Promise<void> {
+  for (const op of await store.listOutbox()) {
+    if (op.sessionId === sessionId) await store.dequeue(op.seq);
+  }
+}

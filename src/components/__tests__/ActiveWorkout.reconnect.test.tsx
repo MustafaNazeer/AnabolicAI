@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { ActiveWorkout } from "@/components/ActiveWorkout";
 import { createMemoryStore } from "@/lib/offline/memoryStore";
-import { logSet } from "@/lib/workout/actions";
+import { logSet, ownSessions } from "@/lib/workout/actions";
 import type { Snapshot } from "@/lib/offline/store";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -12,6 +12,7 @@ vi.mock("@/lib/workout/actions", () => ({
   finishSession: vi.fn(),
   swapExercise: vi.fn(),
   undoSwap: vi.fn(),
+  ownSessions: vi.fn(async (ids: string[]) => ids),
 }));
 vi.mock("@/lib/offline/idb", () => ({ createIdbStore: () => createMemoryStore() }));
 
@@ -117,5 +118,21 @@ describe("ActiveWorkout retrying a stalled reconnect", () => {
     });
 
     expect(logSet).not.toHaveBeenCalled();
+  });
+});
+
+describe("ActiveWorkout on a phone two accounts share", () => {
+  it("keeps a set queued rather than sending it as the wrong account", async () => {
+    vi.mocked(ownSessions).mockResolvedValue([]);
+    await renderWithAPendingSet();
+    setOnline(true);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    expect(ownSessions).toHaveBeenCalledWith(["sess1"]);
+    expect(logSet).not.toHaveBeenCalled();
+    expect(screen.getByRole("img", { name: "Not yet synced" })).toBeInTheDocument();
   });
 });

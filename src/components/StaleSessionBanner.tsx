@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { discardSession } from "@/lib/workout/actions";
+import { createIdbStore } from "@/lib/offline/idb";
+import { forgetSession } from "@/lib/offline/mutations";
 import { shortDate } from "@/lib/progress/format";
 
 const actionStyle = {
@@ -34,7 +36,14 @@ export function StaleSessionBanner({
 
   function discard() {
     startTransition(async () => {
-      await discardSession(sessionId);
+      const result = await discardSession(sessionId);
+      if (result && "ok" in result) {
+        try {
+          await forgetSession(createIdbStore(), sessionId);
+        } catch {
+          // Storage refused. The leftovers are inert.
+        }
+      }
       router.push("/log");
     });
   }

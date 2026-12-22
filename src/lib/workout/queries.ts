@@ -1,18 +1,26 @@
 import { createClient } from "@/lib/supabase/server";
 import type { Exercise } from "@/lib/data/types";
 import type { LastSet, SessionDetail, SessionExercise } from "@/lib/workout/types";
+import { finishAbandonedSessions } from "@/lib/workout/autoFinish";
 import type { Swap } from "@/lib/workout/swap";
 
 export async function getActiveSession(): Promise<{ id: string } | null> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("workout_sessions")
-    .select("id")
-    .is("completed_at", null)
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return data ? { id: data.id } : null;
+  const newestOpen = async () => {
+    const { data } = await supabase
+      .from("workout_sessions")
+      .select("id")
+      .is("completed_at", null)
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return data ? { id: data.id as string } : null;
+  };
+  const active = await newestOpen();
+  if (!active) return null;
+  // An abandoned workout must not stand in the way of starting the next one.
+  const finished = await finishAbandonedSessions(supabase, new Date());
+  return finished.length > 0 ? newestOpen() : active;
 }
 
 export async function getSessionDetail(
@@ -22,7 +30,7 @@ export async function getSessionDetail(
 
   const { data: session } = await supabase
     .from("workout_sessions")
-    .select("id, routine_id, started_at, routines(name)")
+    .select("id, routine_id, started_at, completed_at, routines(name)")
     .eq("id", sessionId)
     .single();
   if (!session) return null;
@@ -97,6 +105,7 @@ export async function getSessionDetail(
     id: session.id,
     routineName,
     startedAt: (session as unknown as { started_at: string }).started_at,
+    finished: session.completed_at !== null,
     exercises,
     swaps,
     setTimes: sets.map((s) => s.logged_at),

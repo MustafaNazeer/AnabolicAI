@@ -71,10 +71,11 @@ export default async function ActiveWorkoutPage({
     })),
   );
 
-  const stale = isStale(
-    lastActivityAt(session.startedAt, session.setTimes),
-    new Date(),
-  );
+  // Never on a finished workout: the banner says it was left open, and its
+  // Discard would delete a workout that is already on the calendar.
+  const stale =
+    !session.finished &&
+    isStale(lastActivityAt(session.startedAt, session.setTimes), new Date());
 
   return (
     <ActiveWorkout

@@ -7,8 +7,10 @@ import {
   streakWarningPayload,
   weeklyRecapPayload,
   unfinishedWorkoutPayload,
+  finishedForYouPayload,
 } from "@/lib/notifications/payloads";
 import { lastActivityAt, isStale } from "@/lib/workout/stale";
+import { finishAbandonedSessions, type FinishedSession } from "@/lib/workout/autoFinish";
 import { resetDemoAccount, supabaseDemoDb } from "@/lib/demo/reset";
 import {
   APP_TIMEZONE,
@@ -62,6 +64,16 @@ export async function GET(request: Request) {
     }
   }
 
+  // Before the notification pass, so the streak and the recap count these, and
+  // for every account rather than only those with notifications on.
+  let finished: FinishedSession[] = [];
+  try {
+    finished = await finishAbandonedSessions(admin, now);
+  } catch {
+    // Must not stop the notification run. The next run, or the owner opening
+    // the app, picks them up.
+  }
+
   const { data } = await admin
     .from("user_settings")
     .select(
@@ -109,7 +121,14 @@ export async function GET(request: Request) {
         sent++;
       }
 
-      // Unfinished workout. Nudge once per session, claimed with a conditional
+      if (u.notif_unfinished) {
+        for (const f of finished.filter((s) => s.userId === u.user_id)) {
+          await sendToUserWith(admin, u.user_id, finishedForYouPayload(f.routineName));
+          sent++;
+        }
+      }
+
+      // Still open means nothing was logged in it. Nudge once per session, claimed with a conditional
       // update so a concurrent run cannot send it twice.
       const { data: openRaw } = await admin
         .from("workout_sessions")

@@ -52,6 +52,9 @@ export type LogPayload = {
   weight: number;
   rirLow: number | null;
   rirHigh: number | null;
+  // When the set was logged on this device. Absent on an op queued by a build
+  // from before it was recorded.
+  loggedAt?: string;
   // Written by builds before the range change. Read when replaying a queued
   // op from an older build, never written. Removed once no device can still
   // hold a pre-range outbox entry.

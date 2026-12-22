@@ -60,6 +60,15 @@ export function unfinishedWorkoutPayload(
   };
 }
 
+export function finishedForYouPayload(routineName: string): PushPayload {
+  return {
+    title: "Workout logged",
+    body: `You left ${routineName} open, so it was finished for you on the day you trained.`,
+    url: "/",
+    tag: "unfinished",
+  };
+}
+
 export function goalReachedPayload(
   name: string,
   weight: number,

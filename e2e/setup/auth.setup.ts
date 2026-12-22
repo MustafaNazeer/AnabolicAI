@@ -21,9 +21,8 @@ setup("reset the account and save a signed in session", async ({ page }, testInf
   await page.getByRole("button", { name: "Sign in" }).click();
 
   // The dashboard heading. Only the dashboard renders it, so seeing it proves
-  // the redirect landed rather than merely that some page rendered. Same
-  // marker the Lighthouse harness has used since 2026-08-02.
-  await expect(page.getByRole("heading", { name: "Recent workouts" })).toBeVisible({
+  // the redirect landed rather than merely that some page rendered.
+  await expect(page.getByRole("heading", { name: "Your week so far" })).toBeVisible({
     timeout: 30_000,
   });
 

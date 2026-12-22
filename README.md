@@ -139,12 +139,12 @@ npm test
 npm run test:coverage
 ```
 
-As of 2026-08-16: 1226 tests across 191 files, covering 79 percent of the application logic.
+As of 2026-12-22: 1313 tests across 198 files, covering 80 percent of the application logic.
 
 The data access layer (the server actions, the queries, the Supabase clients and the
 IndexedDB adapter) is deliberately not unit tested, since exercising it meaningfully needs a
-real database rather than a mock. Counting those 27 files, overall statement coverage is
-67 percent.
+real database rather than a mock. Counting those 29 files, overall statement coverage is
+70 percent.
 
 The offline outbox is additionally checked with property based tests. Generated sequences
 of logging, editing, deleting, swapping and finishing are run against a reference model of
